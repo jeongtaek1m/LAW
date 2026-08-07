@@ -15,6 +15,8 @@ Run:  CUDA_VISIBLE_DEVICES=2 python projects/mmdet3d_plugin/agent_world/diagnose
         --cache data/agent_world_oracle/cache_train.pkl --epochs 50
 """
 
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 from __future__ import annotations
 
 import argparse
@@ -25,11 +27,11 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from projects.mmdet3d_plugin.agent_world.oracle_dataset import build_scene_tensors, BevCfg
-from projects.mmdet3d_plugin.agent_world.rasterizer import CH_OCC, CH_DRIVABLE, CH_DIVIDER, CH_PEDX
-from projects.mmdet3d_plugin.agent_world.world_model import AgentCentricWorldModel, awm_loss
-from projects.mmdet3d_plugin.agent_world.global_world_model import GlobalPatchTeacher
-from projects.mmdet3d_plugin.agent_world.run_oracle import (
+from agent_world.oracle_dataset import build_scene_tensors, BevCfg
+from agent_world.rasterizer import CH_OCC, CH_DRIVABLE, CH_DIVIDER, CH_PEDX
+from agent_world.world_model import AgentCentricWorldModel, awm_loss
+from agent_world.global_world_model import GlobalPatchTeacher
+from agent_world.run_oracle import (
     HID, LOCAL_GRID, neighbor_traj_from, dyn_weight, train_agent_centric, mean,
 )
 

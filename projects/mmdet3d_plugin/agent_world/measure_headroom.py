@@ -6,10 +6,12 @@ own ego-motion (analytically known from tau_i) vs NEIGHBOUR independent motion
   analytic warp: IoU(Warp(O_t, tau_i) , O*_{t+h})         <- design Exp-B baseline
   headroom     : analytic-warp -> 1.0 is what neighbour motion can still explain
 """
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import pickle, argparse, numpy as np, torch, torch.nn.functional as F
-from projects.mmdet3d_plugin.agent_world.oracle_dataset import build_scene_tensors, BevCfg
-from projects.mmdet3d_plugin.agent_world.rasterizer import CH_OCC
-from projects.mmdet3d_plugin.agent_world.geometry import se2_matrix, invert_se2
+from agent_world.oracle_dataset import build_scene_tensors, BevCfg
+from agent_world.rasterizer import CH_OCC
+from agent_world.geometry import se2_matrix, invert_se2
 
 OCC_HW = (20, 60); LOCAL_RANGE = (-30.0, 30.0, -10.0, 10.0)
 

@@ -131,7 +131,7 @@ dmypy.json
 # work_dirs
 ckpts
 
-test/
+test/r
 assets/
 tools/CLIP
 
@@ -139,3 +139,7 @@ tools/CLIP
 *.tar
 *.pth
 work_dirs/
+
+*.npz
+
+data/

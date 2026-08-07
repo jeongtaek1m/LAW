@@ -19,6 +19,8 @@ Run (inside the ``vad`` env; needs a cache from oracle_builder.py)::
         --cache data/agent_world_oracle/cache_train.pkl --epochs 40
 """
 
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 from __future__ import annotations
 
 import argparse
@@ -28,13 +30,13 @@ import time
 import numpy as np
 import torch
 
-from projects.mmdet3d_plugin.agent_world.oracle_dataset import build_scene_tensors, BevCfg, _to_frame_boxes
-from projects.mmdet3d_plugin.agent_world.rasterizer import rasterize_bev
-from projects.mmdet3d_plugin.agent_world.world_model import AgentCentricWorldModel, awm_loss
-from projects.mmdet3d_plugin.agent_world.global_world_model import (
+from agent_world.oracle_dataset import build_scene_tensors, BevCfg, _to_frame_boxes
+from agent_world.rasterizer import rasterize_bev
+from agent_world.world_model import AgentCentricWorldModel, awm_loss
+from agent_world.global_world_model import (
     GlobalPatchTeacher, JointGlobalWorldModel, pos_to_patch_index,
 )
-from projects.mmdet3d_plugin.agent_world.geometry import ego_to_agent_matrix, transform_points
+from agent_world.geometry import ego_to_agent_matrix, transform_points
 
 HID = 128
 DYN_LAMBDA = 4.0              # dynamic-region weighting strength (design 12.6)
@@ -66,7 +68,7 @@ def global_future_egot(scene, cfg, o):
     et0, ey0 = frames[0]["ego_t"], frames[0]["ego_yaw"]
     fr = frames[o]
     boxes = _to_frame_boxes(fr["boxes"], et0, ey0)                    # future boxes in ego(t)
-    from projects.mmdet3d_plugin.agent_world.oracle_dataset import _map_in_frame
+    from agent_world.oracle_dataset import _map_in_frame
     mp = _map_in_frame(scene["map_polys"], et0, ey0, cfg.use_map)
     Bf = rasterize_bev(boxes, fr["groups"], cfg.bev_range, cfg.bev_hw, mp)
     pos = []

@@ -3,6 +3,8 @@ actor sits at the local origin after canonicalization).
 
     python projects/mmdet3d_plugin/agent_world/tests/test_rasterizer.py
 """
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
 import os
 import sys
 
@@ -13,10 +15,10 @@ _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
-from projects.mmdet3d_plugin.agent_world.rasterizer import (  # noqa: E402
+from agent_world.rasterizer import (  # noqa: E402
     rasterize_bev, VEHICLE, CH_VEH, CH_DIVIDER,
 )
-from projects.mmdet3d_plugin.agent_world.geometry import (  # noqa: E402
+from agent_world.geometry import (  # noqa: E402
     crop_warp_local_bev, metric_to_bev_pix,
 )
 

@@ -10,14 +10,16 @@ Single-variable A/B:
   * fixed checkpoint rule: evaluate the final model after exactly --epochs epochs.
   * per-sample records dumped to npz for scene-level PAIRED bootstrap.
 """
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import argparse, pickle, time
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
-from projects.mmdet3d_plugin.agent_world.oracle_dataset import build_scene_tensors, BevCfg
-from projects.mmdet3d_plugin.agent_world.rasterizer import CH_OCC
-from projects.mmdet3d_plugin.agent_world.world_model_v2 import AgentCentricWorldModelV2
-from projects.mmdet3d_plugin.agent_world.global_world_model import GlobalPatchTeacher
-from projects.mmdet3d_plugin.agent_world.geometry import se2_matrix, invert_se2
-from projects.mmdet3d_plugin.agent_world.run_oracle import HID, LOCAL_GRID, neighbor_traj_from
+from agent_world.oracle_dataset import build_scene_tensors, BevCfg
+from agent_world.rasterizer import CH_OCC
+from agent_world.world_model_v2 import AgentCentricWorldModelV2
+from agent_world.global_world_model import GlobalPatchTeacher
+from agent_world.geometry import se2_matrix, invert_se2
+from agent_world.run_oracle import HID, LOCAL_GRID, neighbor_traj_from
 
 OCC_HW = (20, 60); LOCAL_RANGE = (-30., 30., -10., 10.); MAX_RES = 20.0
 EVAL_PERM_SEED = 20260723

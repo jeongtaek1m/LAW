@@ -1,13 +1,15 @@
 """Focused rebalance: v2 arch (fixes gradient flow) with no / light ranking, more
 epochs, to get BOTH criteria -- correct < static (accuracy) AND correct < shuffled
 (uses trajectory). Overrides RANK_LAMBDA at runtime (no source edit needed)."""
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import argparse, pickle, time
 import torch
-import projects.mmdet3d_plugin.agent_world.run_oracle_v2 as R
-from projects.mmdet3d_plugin.agent_world.oracle_dataset import BevCfg
-from projects.mmdet3d_plugin.agent_world.global_world_model import GlobalPatchTeacher
-from projects.mmdet3d_plugin.agent_world.run_oracle import HID, LOCAL_GRID, mean
-from projects.mmdet3d_plugin.agent_world.diagnose_oracle import precompute
+import agent_world.run_oracle_v2 as R
+from agent_world.oracle_dataset import BevCfg
+from agent_world.global_world_model import GlobalPatchTeacher
+from agent_world.run_oracle import HID, LOCAL_GRID, mean
+from agent_world.diagnose_oracle import precompute
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--cache", default="data/agent_world_oracle/cache_train.pkl")

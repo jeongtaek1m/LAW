@@ -12,6 +12,8 @@ Also saves a visualization montage. Requires a built cache:
         --out data/agent_world_oracle/cache_test.pkl
     python projects/mmdet3d_plugin/agent_world/tests/test_oracle_sanity.py
 """
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
 import os
 import pickle
 import sys
@@ -23,11 +25,11 @@ _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
-from projects.mmdet3d_plugin.agent_world.oracle_dataset import (  # noqa: E402
+from agent_world.oracle_dataset import (  # noqa: E402
     build_scene_tensors, BevCfg, _to_frame_boxes,
 )
-from projects.mmdet3d_plugin.agent_world.rasterizer import CH_OCC, rasterize_bev  # noqa: E402
-from projects.mmdet3d_plugin.agent_world.geometry import (  # noqa: E402
+from agent_world.rasterizer import CH_OCC, rasterize_bev  # noqa: E402
+from agent_world.geometry import (  # noqa: E402
     metric_to_bev_pix, crop_warp_local_bev,
 )
 

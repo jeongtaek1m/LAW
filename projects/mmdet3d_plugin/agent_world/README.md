@@ -1,126 +1,136 @@
-# Agent-Centric BEV World Model
+# Shared Agent-Centric BEV World Model
 
-Incremental implementation of `shared_agent_centric_bev_world_model_design.md`
-on top of the LAW / VAD codebase, built in the Section 23 priority order.
+Implementation of `shared_agent_centric_bev_world_model_design.md` on the LAW/VAD
+codebase, built in the design's Section 23 priority order. `STATUS.md` holds the
+running state, the retracted v1 claims, and the resume notes.
 
-## Status
+The package is **standalone importable** — modules put `projects/mmdet3d_plugin`
+on `sys.path` and import `agent_world.*`, so nothing pulls in the full mmdet3d
+plugin. Any script runs directly:
 
-| Design item | Where | State |
+```bash
+PY=/home/jeongtae/miniconda3/envs/GaussianLSS/bin/python
+$PY projects/mmdet3d_plugin/agent_world/tests/test_geometry.py
+```
+
+## Layout
+
+| file | role |
+|---|---|
+| `geometry.py` | Priority-1 SE(2) / CropWarp / relation-feature primitives (design 7, 8, 30) |
+| `relevance.py` | interaction-relevance actor selection (design Sec. 5) |
+| `rasterizer_v2.py` | 8-channel anti-aliased BEV raster; static obstacles kept out of the dynamic target |
+| `oracle_builder_v2.py` | GT-raster oracle cache from the raw nuScenes devkit, official scene splits |
+| `oracle_dataset_v2.py` | cache → world-model tensors, incl. the dense analytic GT residual flow |
+| `world_model_v3.py` | shared transition + space-time trajectory memory + class adapter + decoders |
+| `train_v6.py` | training, diagnostics, health gates, per-arm report |
+| `eval_v6.py` | re-evaluate checkpoints and compare arms on identical samples |
+| `run_v6_arms.sh`, `run_v6_wave2.sh` | the ablation arms, one per GPU |
+| `tests/` | synthetic geometry + real-data coordinate validation |
+| `*_v1 legacy*`: `oracle_builder.py`, `oracle_dataset.py`, `world_model.py`, `world_model_v2.py`, `run_oracle*.py`, `run_v2..v5*.py` | superseded; kept because `STATUS.md` retracts specific results in them |
+
+## Pipeline
+
+```
+nuScenes devkit (official train/val scene split)
+        │  oracle_builder_v2.py     ego + top-K by interaction relevance,
+        ▼                           history -2..0, future +1..+8 (4 s), instance ids
+   scene cache (.pkl)
+        │  oracle_dataset_v2.py     rasterize DIRECTLY in each actor's canonical
+        ▼                           frame; build the analytic GT residual flow
+   per-actor tensors
+        │  world_model_v3.py        shared transition, one set of weights for
+        ▼                           ego / vehicle / pedestrian / cyclist
+   {Û_i,t+h}  →  residual flow  →  warp(occupancy)  →  IoU / EPE
+```
+
+### What is predicted, and against what baseline
+
+The model predicts a **residual displacement field on top of an analytic warp** of
+the current occupancy by the focal actor's own measured ego-motion. That makes
+the baselines nested and the attribution unambiguous:
+
+| predictor | val IoU | what it knows |
 |---|---|---|
-| **Priority 1** — coordinate geometry (Sec 7, 8, 30 checklist) | `geometry.py` | ✅ implemented, 8/8 unit tests |
-| **Priority 2 (module)** — shared interaction backbone + class adapter + residual multi-horizon heads (Sec 9) | `world_model.py` | ✅ implemented, synthetic validation passing |
-| AWM feature loss + dynamic weighting (Sec 12.5–12.6) | `world_model.py:awm_loss` | ✅ implemented |
-| **Priority 2 (real data)** — GT-raster oracle on nuScenes (real future boxes, instance-matched) | `oracle_builder.py`, `oracle_dataset.py`, `rasterizer.py`, `global_world_model.py`, `run_oracle.py` | ✅ built, coordinate-validated, experiment runs |
-| Priority 3 — scheduled predicted-trajectory conditioning | — | later |
-| Priority 4 — class-conditioned vs shared/separate ablation | — | later |
-| Priority 5 — future-aware ego refiner into the planner | — | later |
+| static copy (design 19.4) | 0.206 | nothing moves |
+| analytic warp | 0.354 | the focal's own motion |
+| **model** | *see report* | + all actors' plans τ_j^(i) |
+| GT residual flow | 0.581 | everything (ceiling of this parameterisation) |
 
-## What is validated
+Because the input is a **single time step**, a neighbour's motion is not
+observable from appearance — it can only come from the conditioning. That is what
+makes the design's Sec. 19.1/19.2 diagnostics decisive here.
 
-`tests/test_geometry.py` (pure geometry, no data/GPU):
-- SE(2) inverse and ego↔agent point round-trips
-- actor maps to its own local origin; heading canonicalization (forward→+x, left→+y)
-- metric↔BEV-pixel round-trip and corners
-- CropWarp affine corners map **exactly** to `R(ψ)·corner + t`
-- end-to-end blob tracked through `grid_sample` to ~2 px
-- pairwise relation features: relative position, inverse-TTC sign, frame invariance
+## Running
 
-`tests/test_world_model_synthetic.py` (action-conditioned toy world, CPU ~10 s) —
-the design's Minimum Success Criteria 1 & 2 (Sec 29):
-- **Error_model < Error_static-copy** — learns action-conditioned dynamics
-- **Error_correct < Error_shuffled** — actually uses the trajectory condition
-  (and shuffled > static, i.e. a *wrong* action is worse than no motion — Sec 19.2)
-
-Run:
 ```bash
-conda run -n vad python projects/mmdet3d_plugin/agent_world/tests/test_geometry.py
-conda run -n vad python projects/mmdet3d_plugin/agent_world/tests/test_world_model_synthetic.py
+# 1. build the oracle caches (~4 min each)
+$PY projects/mmdet3d_plugin/agent_world/oracle_builder_v2.py \
+    --split train --stride 2 --out data/agent_world_oracle/v2_train.pkl
+$PY projects/mmdet3d_plugin/agent_world/oracle_builder_v2.py \
+    --split val   --stride 2 --out data/agent_world_oracle/v2_val.pkl
+
+# 2. Priority-1 coordinate validation on real data (must be 10/10)
+$PY projects/mmdet3d_plugin/agent_world/tests/test_oracle_v2.py
+
+# 3. train the ablation arms, one per GPU
+bash projects/mmdet3d_plugin/agent_world/run_v6_arms.sh
+bash projects/mmdet3d_plugin/agent_world/run_v6_wave2.sh
+
+# 4. one report, all arms, identical samples and perturbations
+$PY projects/mmdet3d_plugin/agent_world/eval_v6.py \
+    --ckpt work_dirs/agentwm/v6/*/ckpt.pth --out work_dirs/agentwm/v6/report.txt
 ```
 
-## GT-raster oracle validation (Priority 2, real nuScenes)
+## Arms
 
-Purpose: isolated test that the agent-centric shared world model is valid on real
-data — NOT final E2E performance. Pipeline:
+| tag | flag | design question |
+|---|---|---|
+| `full` | — | A5: agent-centric, joint conditioning, shared backbone + class adapter |
+| `selftraj` | `--no-neighbor-traj` | Q2 / 18.8: is JOINT conditioning better than self-only? |
+| `notraj` | `--no-*-traj` | 18.8 floor: how much is trajectory conditioning at all? |
+| `noadapter` | `--no-class-adapter` | Q4 / A4 vs A5: fully shared vs class-conditioned dynamics |
+| `relvel` | `--rel-velocity` | the hard case: r_ij carries history velocity, so constant-velocity extrapolation is already available |
+| `jointglobal` | `--frame global` | Q3 / A2: one ego-centric world vs per-actor canonical worlds |
+| `*_s1` | `--seed 1` | second seed for the headline arms |
 
-1. `oracle_builder.py` — uses the raw nuScenes devkit (not the VAD pkl deltas) to
-   extract, per keyframe, the REAL current + future box annotations matched across
-   time by `instance_token`, ego poses, focal top-K selection, and static map
-   polygons. Caches a subset (global frame).
-2. `oracle_dataset.py` — rasterizes the full current scene (agents + map) in ego(t)
-   and the full FUTURE scene in ego(t+h), crops per-focal canonical local latents,
-   builds `U*_{i,t+h}` in the focal's FUTURE frame (design 10.2), and trajectories
-   `τ_j^(i)` of every actor in every focal frame. Coordinate-validated by
-   `tests/test_oracle_sanity.py` (focal centred 0.2px in current & future crops;
-   trajectories match real global displacement to 0.000 m).
-3. `run_oracle.py` — trains the WM against frozen-teacher future tokens and runs the
-   four comparisons: (1) learned vs static-copy, (2) correct vs shuffled/removed
-   trajectory, (3) joint-global vs agent-centric-local, (4) fully-shared vs
-   class-adapter. Uses dynamic-region weighting (12.6); the shuffle is the faithful
-   `τ_i ← τ_{π(i)}`. To isolate trajectory-conditioning, relation features carry
-   static geometry only (velocity zeroed) so future motion comes solely from the GT
-   trajectories.
+## Diagnostics and gates
 
-Run:
-```bash
-python projects/mmdet3d_plugin/agent_world/oracle_builder.py --num-samples 700 --stride 5 \
-    --out data/agent_world_oracle/cache_train.pkl
-python projects/mmdet3d_plugin/agent_world/tests/test_oracle_sanity.py
-CUDA_VISIBLE_DEVICES=2 python projects/mmdet3d_plugin/agent_world/run_oracle.py \
-    --cache data/agent_world_oracle/cache_train.pkl --epochs 50 --device cuda:0
-```
+* `nbr-shuffled(id)` — τ_j ← τ_π(j) verbatim (design 19.2).
+* `nbr-shuffled(disp)` — actor j keeps its position but gets π(j)'s displacement;
+  strictly harder, since the condition is not geometrically rejectable.
+* `nbr-removed` — neighbour plans zeroed (design 19.1).
+  All three perturb **only neighbours**; the focal's own plan stays correct, and
+  the permutation is deterministic per scene, so every arm and seed sees the same
+  condition.
+* Health gates run before and after training: per-nonlinearity liveness, and a
+  hard "the output must move when the condition moves" check. The previous null
+  result came from a decoder that failed both silently.
+* Statistics are **paired differences bootstrapped over nuScenes driving scenes**,
+  never over keyframes.
 
-## Trajectory-conditioning failure & fix (comp 2)
+## Validation
 
-The first full oracle run beat static-copy (+9.3%) but **ignored the trajectory**
-(correct == shuffled == removed). `diagnose_oracle.py` (Exp A) found the root cause:
-`S_traj = ||û_correct − û_shuffled|| = 0` and **zero gradient to the backbone /
-interaction / traj_encoder** — the zero-init residual head plus the static-copy
-shortcut (dynamic tokens are only ~12% of the crop) let the model settle at
-`out ≈ U_t`, so the conditioning pathway never trained. This is an
-optimization/architecture failure, not merely an objective mismatch.
+`tests/test_geometry.py` (synthetic, 8/8) — SE(2) round-trips, heading
+canonicalization, metric↔pixel, CropWarp affine exactness, relation features.
 
-Fixes (`run_oracle_v2.py` ablation, `world_model_v2.py`):
-- **B — region-factored loss**: weight the loss by region (focal excluded,
-  map/background downweighted, dynamic ×1) so the static shortcut stops paying off.
-- **C — correct-vs-shuffled ranking loss** `max(0, m + d⁺ − d⁻)` on the dynamic
-  region: injects trajectory-dependent gradient. Removed/shuffled are used ONLY as
-  negative conditions here — never as positive training targets (that would teach
-  trajectory-invariance).
-- **D — strong injection** (`AgentCentricWorldModelV2`): actor-wise trajectory
-  memory tokens (no pooling) with per-block cross-attention + FiLM, so the
-  trajectory is hard to ignore.
+`tests/test_world_model_synthetic.py` — the design's Minimum Success Criteria 1–2
+on a toy action-conditioned world.
 
-Smoke test (34 scenes): B alone insufficient; **C makes correct < shuffled**
-(S_traj 0.003→0.35); **D amplifies** it (S_traj→0.45). Full-cache ablation with
-bootstrap CIs is the definitive check.
+`tests/test_oracle_v2.py` (real nuScenes, 10/10) — ego is actor 0 at its own
+origin; every actor maps to its own origin; τ_j^(i) round-trips to the raw
+annotation (1e-4 m); CropWarp of a global BEV matches the direct actor-frame
+raster (IoU 0.93); GT flow beats the analytic warp by +0.227 IoU; static cells
+carry zero residual; velocity is history-derived (no future leakage); per-step
+trajectory masks match annotation presence; the focal's own box is excluded from
+its target; train/val caches are nuScenes-scene disjoint.
 
-## Key architectural finding (read before real-data wiring)
+## Next
 
-The shipped LAW config (`projects/configs/law/default.py`) is the **perception-free**
-variant: its world model operates on 36 latent *view-query* tokens and it builds
-**no dense BEV and no agent queries**. The design's agent-centric WM fundamentally
-needs a dense BEV `B_t` and per-actor poses to crop around. Two ways to supply them,
-both already available in this repo:
-
-1. **GT-raster oracle BEV** (recommended first — design Stage 2 / Priority 2).
-   Rasterize GT boxes (`gt_bboxes_3d`, `gt_labels_3d`) into a multi-channel BEV,
-   crop-warp per-actor local BEVs with `geometry.crop_warp_local_bev`, and supervise
-   the WM against future GT-raster crops built from `gt_attr_labels` futures. This
-   isolates world-model learning from perception error, exactly as the design intends.
-2. **VAD learned BEV**. The `VAD` base class LAW inherits provides
-   `VADPerceptionTransformer` + `VADHead` (BEV encoder, agent/map/motion queries).
-   Heavier integration; mixes in perception error; switches the baseline away from
-   perception-free LAW. This is the eventual "full model" path (design Stage 5).
-
-The modules here are **BEV-source-agnostic** — `world_model.py` consumes local BEV
-tensors / tokens, so either source plugs in without changing the transition model.
-
-## Real-data GT format (confirmed from `VADCustomNuScenesDataset`)
-
-- `gt_bboxes_3d.tensor`: `(N, 9)` = `[x, y, z, l, w, h, yaw, vx, vy]`
-- `gt_labels_3d`: `(N,)` nuScenes 10-class ids (car/truck/pedestrian dominate)
-- `gt_attr_labels`: `(N, 34)` = `[fut_trajs(6·2), fut_masks(6), fut_goal(1),
-  lcf_feat(9: x,y,yaw,vx,vy,w,l,h,type), fut_yaw(6)]`; **fut_ts = 6** (3 s @ 0.5 s).
-  Agent futures are per-step displacement deltas → `cumsum` for positions.
-- WM horizons adapt to `{1, 2, 3} s` (steps 2/4/6) given the 3 s data limit
-  (design's `{1,2,4} s` assumes a longer horizon).
+Priority 3–5 of the design: scheduled predicted-trajectory conditioning, then
+wiring the future-aware ego refiner into the planner. The shipped LAW config
+(`projects/configs/law/default.py`) is the perception-free variant — it builds no
+dense BEV and no agent queries — so the planner path needs the VAD BEV +
+agent/motion heads that the `VAD` base class already provides. `world_model_v3`
+is BEV-source-agnostic, so the transition itself carries over unchanged; set
+`detach_traj_cond=True` there (see `STATUS.md`).

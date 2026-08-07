@@ -13,6 +13,8 @@ Run (inside the ``vad`` env)::
         --num-samples 700 --out data/agent_world_oracle/cache_train.pkl
 """
 
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 from __future__ import annotations
 
 import argparse
@@ -22,7 +24,7 @@ import time
 
 import numpy as np
 
-from projects.mmdet3d_plugin.agent_world.rasterizer import category_to_group
+from agent_world.rasterizer import category_to_group
 
 # future keyframe offsets to store (0.5 s apart @ 2 Hz): 0..6 -> 0..3 s.
 # horizon targets use offsets {2,4,6} = {1,2,3} s; offsets 1..6 give a length-6 trajectory.

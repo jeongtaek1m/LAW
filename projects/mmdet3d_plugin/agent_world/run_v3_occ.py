@@ -6,13 +6,15 @@ static-copy occupancy IoU < 0.7, i.e. genuine local-world change).
 Pass (agent-centric shared WM valid): on the moving subset,
     IoU_correct > IoU_static  AND  IoU_correct > IoU_shuffled  (CIs separated).
 """
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 import argparse, pickle, time
 import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
-from projects.mmdet3d_plugin.agent_world.oracle_dataset import build_scene_tensors, BevCfg
-from projects.mmdet3d_plugin.agent_world.rasterizer import CH_OCC
-from projects.mmdet3d_plugin.agent_world.world_model_v2 import AgentCentricWorldModelV2
-from projects.mmdet3d_plugin.agent_world.global_world_model import GlobalPatchTeacher
-from projects.mmdet3d_plugin.agent_world.run_oracle import HID, LOCAL_GRID, neighbor_traj_from
+from agent_world.oracle_dataset import build_scene_tensors, BevCfg
+from agent_world.rasterizer import CH_OCC
+from agent_world.world_model_v2 import AgentCentricWorldModelV2
+from agent_world.global_world_model import GlobalPatchTeacher
+from agent_world.run_oracle import HID, LOCAL_GRID, neighbor_traj_from
 
 OCC_HW = (20, 60)
 def occ_grid(U):

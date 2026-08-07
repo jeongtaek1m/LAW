@@ -187,9 +187,10 @@ def build_local_affine_theta(actor_xytheta: torch.Tensor,
     N = actor.shape[0]
     x_i, y_i, psi_i = actor[:, 0], actor[:, 1], actor[:, 2]
 
-    M_local = local_grid_to_metric_matrix(local_range).unsqueeze(0).expand(N, 3, 3)
+    dev = actor.device                     # the constant matrices are built on CPU
+    M_local = local_grid_to_metric_matrix(local_range).to(dev).unsqueeze(0).expand(N, 3, 3)
     M_a2e = se2_matrix(x_i, y_i, psi_i)                       # local metric -> ego metric
-    M_norm = metric_to_norm_matrix(bev_range).unsqueeze(0).expand(N, 3, 3)
+    M_norm = metric_to_norm_matrix(bev_range).to(dev).unsqueeze(0).expand(N, 3, 3)
 
     full = M_norm @ M_a2e @ M_local                          # (N, 3, 3)
     return full[:, :2, :].contiguous()

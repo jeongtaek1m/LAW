@@ -6,6 +6,8 @@ Risk 5 mitigation). Run standalone::
 or with pytest. No dataset or GPU required.
 """
 
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
 import os
 import sys
 
@@ -16,7 +18,7 @@ _REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
 
-from projects.mmdet3d_plugin.agent_world.geometry import (  # noqa: E402
+from agent_world.geometry import (  # noqa: E402
     se2_matrix,
     invert_se2,
     ego_to_agent_matrix,

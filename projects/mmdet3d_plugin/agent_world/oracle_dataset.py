@@ -14,6 +14,8 @@ Batching = one scene (its N focal actors), matching the cross-actor interaction
 design. Also returns the global BEV tensors for the joint-global WM baseline.
 """
 
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -22,8 +24,8 @@ from typing import List
 import numpy as np
 import torch
 
-from projects.mmdet3d_plugin.agent_world.rasterizer import rasterize_bev, N_CHANNELS
-from projects.mmdet3d_plugin.agent_world.geometry import (
+from agent_world.rasterizer import rasterize_bev, N_CHANNELS
+from agent_world.geometry import (
     crop_warp_local_bev, ego_to_agent_matrix, transform_points, pairwise_relation_features,
 )
 
